@@ -1,29 +1,24 @@
-name: Publish temporary portfolio
+name: Prepare Pages branch
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
+  contents: write
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - name: Assemble static site
+      - name: Assemble and publish static files
         run: |
           cat portfolio-*.part > "$RUNNER_TEMP/portfolio.zip"
-          unzip -q "$RUNNER_TEMP/portfolio.zip" -d public
-          test -f public/index.html
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-      - uses: actions/deploy-pages@v4
+          unzip -q "$RUNNER_TEMP/portfolio.zip" -d "$RUNNER_TEMP/site"
+          test -f "$RUNNER_TEMP/site/index.html"
+          git worktree add --detach "$RUNNER_TEMP/pages" HEAD
+          cd "$RUNNER_TEMP/pages"
+          git switch --orphan gh-pages
+          cp -a "$RUNNER_TEMP/site/." .
+          git add --all
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Publish temporary portfolio'
+          git push origin HEAD:refs/heads/gh-pages
